@@ -135,6 +135,45 @@ class Decisions(unittest.TestCase):
         self.assertEqual(tv.launches, 1)
 
 
+class CutOffReplies(unittest.TestCase):
+    """The TV sometimes cuts replies short while starting up; that must not crash the service."""
+
+    def setUp(self):
+        import http.client
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                raise http.client.IncompleteRead(b'', 100)
+        self.saved = w.urllib.request.urlopen
+        w.urllib.request.urlopen = lambda *a, **k: Response()
+        self.tv = w.TV('192.0.2.1', 'PACKAGE.CleanFrame', os.devnull)
+
+    def tearDown(self):
+        w.urllib.request.urlopen = self.saved
+
+    def test_cut_off_replies_count_as_network_errors(self):
+        self.assertIsNone(self.tv.app_visible())
+        self.assertEqual(self.tv.power_state(), 'off')
+        with self.assertRaises(OSError):
+            self.tv._rest('applications/PACKAGE.CleanFrame', method='POST')
+
+    def test_unexpected_error_during_power_on_keeps_watching(self):
+        tv = FakeTV(['standby'], visible=False, launch_error=RuntimeError('surprise'))
+        watcher = w.Watcher(tv, settle=0, retry_gap=0, sleep=lambda s: None)
+        watcher.step()
+        tv.states = ['on']
+        with self.assertLogs('cleanframe-watcher', 'ERROR'):
+            self.assertEqual(watcher.step(), 'on')
+        watcher.step()
+        self.assertEqual(tv.launches, 1)
+
+
 class Tokens(unittest.TestCase):
     def test_token_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:

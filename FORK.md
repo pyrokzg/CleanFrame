@@ -110,7 +110,7 @@ It's packaged as a hardened systemd service with an installer (`--dry-run`, `--n
 
 - **Hardware:** a 2020 Samsung QLED Q95T on Tizen 5.5, running a build signed with its owner's identity. The screenshot above is from that TV. Startup, the shorter watcher timings, and leaving a source picked after CleanFrame appears were confirmed there.
 - **Browser checks:** when the app changes were made, upstream's suite passed with the HDMI checks added (466 checks).
-- **Python checks:** for this published copy, `scripts/check.py` and the 12 offline watcher tests pass.
+- **Python checks:** for this published copy, `scripts/check.py` and the 14 offline watcher tests pass.
 - **Not tested:** The Frame and other models. Upstream's Art Mode still applies to Frame owners, who may prefer upstream's Home controls.
 
 ## Licence

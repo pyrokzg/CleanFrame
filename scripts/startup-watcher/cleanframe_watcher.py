@@ -13,6 +13,7 @@ first connection shows an Allow prompt on the TV; the returned token is saved).
 """
 import argparse
 import base64
+import http.client
 import json
 import logging
 import os
@@ -117,8 +118,13 @@ class TV:
 
     def _rest(self, path, method='GET'):
         request = urllib.request.Request('http://' + self.host + ':8001/api/v2/' + path, method=method)
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            body = response.read().decode(errors='replace')
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                body = response.read().decode(errors='replace')
+        except http.client.HTTPException as error:
+            # The TV sometimes cuts a reply short while it is starting up (IncompleteRead,
+            # RemoteDisconnected). Treat that like any other network failure.
+            raise ConnectionError('Incomplete reply from the TV: %r' % error) from error
         return json.loads(body) if body.strip().startswith(('{', '[')) else body
 
     def power_state(self):
@@ -267,7 +273,12 @@ class Watcher:
         elif state != self.previous:
             LOG.info('TV is now %s.', state)
             if state == 'on':
-                self.on_power_on()
+                try:
+                    self.on_power_on()
+                except Exception:
+                    # Never let one bad power-on stop the service: after a restart the TV would
+                    # already be on and be left alone.
+                    LOG.exception('Opening CleanFrame failed unexpectedly.')
                 state = self.tv.power_state()
         self.previous = state
         return state
